@@ -803,58 +803,6 @@
             margin-bottom: 16px;
         }
 
-        /* ---- mascots ---- */
-        .mascots {
-            position: absolute;
-            bottom: 4px;
-            left: 0;
-            right: 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            padding: 0 6px;
-            pointer-events: none;
-            z-index: 1;
-        }
-        .mascot-wrap {
-            position: relative;
-            display: flex;
-            align-items: flex-end;
-        }
-        .mascot-glow {
-            position: absolute;
-            bottom: 2px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 78%;
-            height: 20px;
-            background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.7) 0%, rgba(255, 158, 196, 0.3) 55%, transparent 80%);
-            filter: blur(3px);
-            z-index: -1;
-        }
-        .mascots img {
-            width: clamp(90px, 25vw, 132px);
-            filter: drop-shadow(0 6px 10px rgba(150, 120, 160, 0.4));
-            animation: mascotBob 2.4s ease-in-out infinite;
-            will-change: transform;
-            backface-visibility: hidden;
-        }
-        .mascot-wrap:nth-child(2) img {
-            animation-delay: 0.3s;
-        }
-        @keyframes mascotBob {
-            0%,
-            100% {
-                transform: translateY(0);
-            }
-            50% {
-                transform: translateY(-8px);
-            }
-        }
-        body.game-active .mascots img {
-            animation-play-state: paused;
-        }
-
         /* ---- responsive tweaks ---- */
         @media (max-width: 420px) {
             .goal-box .desc {
@@ -968,10 +916,6 @@
         </div>
         <button class="press-start" id="startBtn">START ▶</button>
         <p class="howto">Tap the lane right when a note crosses the <b>white line</b>. Gold bars are holds — press and keep holding until they run out. Slightly late or early taps still count (just for less), so don't panic on the trills.</p>
-        <div class="mascots">
-            <div class="mascot-wrap"><div class="mascot-glow"></div><img src="https://via.placeholder.com/132x132/ff9ec4/ffffff?text=Lotto" alt="Lotto Twelve" /></div>
-            <div class="mascot-wrap"><div class="mascot-glow"></div><img src="https://via.placeholder.com/132x132/9ecbf0/ffffff?text=Melvis" alt="Cainan Melvis" /></div>
-        </div>
     </div>
 
     <!-- COUNTDOWN SCREEN -->
