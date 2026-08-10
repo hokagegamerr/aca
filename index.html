@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <!-- extra iOS zoom prevention -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>OUR STORY // special track</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -10,13 +13,14 @@
     <style>
         /* =========================================================
              EASIER MOBILE VERSION – wider windows, gentler gauge,
-             reduced density on streams. Still preserves the emotional
-             message unlock at S rank, but now achievable on phone.
+             reduced density on streams + ZOOM LOCK for iPhone.
              ========================================================= */
 
         * {
             box-sizing: border-box;
             -webkit-tap-highlight-color: transparent;
+            /* prevent zoom via touch */
+            touch-action: none;
         }
 
         :root {
@@ -40,10 +44,13 @@
             font-family: 'Outfit', sans-serif;
             color: var(--ink);
             overflow: hidden;
-            touch-action: manipulation;
+            touch-action: none; /* critical for iOS zoom lock */
             background: var(--sky-low);
             user-select: none;
             -webkit-user-select: none;
+            position: fixed; /* prevents any page scrolling/zooming */
+            width: 100%;
+            height: 100%;
         }
 
         body {
@@ -193,6 +200,7 @@
             visibility: hidden;
             pointer-events: none;
             transition: opacity 0.4s ease;
+            touch-action: none;
         }
         .screen.active {
             opacity: 1;
@@ -290,6 +298,7 @@
             box-shadow: 0 8px 20px rgba(255, 158, 196, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.6);
             animation: fadeInUp 0.6s ease-out 0.45s both, pulse 1.8s ease-in-out infinite 1.05s;
             -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
         }
         .press-start::before {
             content: "";
@@ -377,6 +386,7 @@
         #playScreen {
             padding: env(safe-area-inset-top) 0 max(10px, env(safe-area-inset-bottom));
             justify-content: flex-start;
+            touch-action: none;
         }
 
         .hud {
@@ -387,6 +397,7 @@
             z-index: 5;
             position: relative;
             flex-shrink: 0;
+            touch-action: none;
         }
 
         .hud-top-row {
@@ -479,7 +490,7 @@
             flex: 1;
             display: flex;
             overflow: hidden;
-            touch-action: none;
+            touch-action: none; /* critical */
         }
 
         .lane {
@@ -549,6 +560,7 @@
             overflow: visible;
             will-change: transform;
             backface-visibility: hidden;
+            touch-action: none;
         }
         .note::before {
             content: "";
@@ -582,6 +594,7 @@
             will-change: transform, height, top;
             backface-visibility: hidden;
             min-height: 4px;
+            touch-action: none;
         }
         .hold-note.active {
             background: linear-gradient(180deg, #fff4dd, var(--gold));
@@ -774,6 +787,7 @@
             cursor: pointer;
             box-shadow: 0 6px 16px rgba(255, 158, 196, 0.45);
             -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
         }
         .replay-btn:active {
             transform: scale(0.96);
@@ -794,9 +808,6 @@
             line-height: 1.5;
             margin-bottom: 16px;
         }
-
-        /* ---- mascots removed ---- */
-        /* (no mascot styles left) */
 
         /* ---- responsive tweaks ---- */
         @media (max-width: 420px) {
@@ -978,16 +989,54 @@
 
     <script>
         // ---------------------------------------------------------
+        // ZOOM LOCK for iPhone – intercept pinch and double-tap
+        // ---------------------------------------------------------
+        (function lockZoom() {
+            // Prevent pinch zoom (iOS gesture events)
+            document.addEventListener('gesturestart', function(e) {
+                e.preventDefault();
+            });
+            document.addEventListener('gesturechange', function(e) {
+                e.preventDefault();
+            });
+            document.addEventListener('gestureend', function(e) {
+                e.preventDefault();
+            });
+
+            // Prevent double-tap zoom by tracking last touch time
+            let lastTouchEnd = 0;
+            document.addEventListener('touchend', function(e) {
+                const now = Date.now();
+                if (now - lastTouchEnd <= 300) {
+                    e.preventDefault();
+                }
+                lastTouchEnd = now;
+            }, { passive: false });
+
+            // Also prevent default on touchmove if it's a multi-touch (pinch)
+            document.addEventListener('touchmove', function(e) {
+                if (e.touches && e.touches.length > 1) {
+                    e.preventDefault();
+                }
+            }, { passive: false });
+
+            // Ensure meta viewport is respected – re-apply if needed
+            const meta = document.querySelector('meta[name=viewport]');
+            if (meta) {
+                meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
+            }
+        })();
+
+        // ---------------------------------------------------------
         // EASIER MOBILE CHART – wider windows, gentler gauge,
         // reduced stream density
         // ---------------------------------------------------------
         const BPM = 118;
         const BEAT_MS = 60000 / BPM;
         const TRAVEL_MS = 1000;
-        // ---- wider timing windows ----
-        const HIT_WINDOW_PERFECT = 100;   // was 70
-        const HIT_WINDOW_GREAT = 200;     // was 140
-        const HIT_WINDOW_ATTACK = 350;    // was 260
+        const HIT_WINDOW_PERFECT = 100;
+        const HIT_WINDOW_GREAT = 200;
+        const HIT_WINDOW_ATTACK = 350;
         const LANES = 4;
 
         const CHORDS = [
@@ -1002,7 +1051,6 @@
             verse: ['chord', 'dense', 'holdShort', 'dense', 'chord', 'holdQuick', 'normal', 'dense'],
             pre: ['dense', 'stairs', 'holdDense', 'holdQuick'],
             build: ['stream', 'trill', 'stream', 'holdTrill'],
-            // ---- reduced density in drop/climax ----
             drop: ['trill', 'stream', 'holdQuick', 'holdTrill', 'dense', 'stairs', 'trill', 'stream'],
             breather: ['normal', 'holdDense', 'chord', 'holdQuick'],
             climax: ['stream', 'trill', 'holdTrill', 'stream', 'trill', 'holdQuick', 'holdDense', 'stream'],
@@ -1155,7 +1203,7 @@
         }
 
         // ---------------------------------------------------------
-        // AUDIO – same as before, just use the easier chart
+        // AUDIO
         // ---------------------------------------------------------
         let audioCtx = null;
         let audioQueue = [];
@@ -1337,7 +1385,6 @@
         const totalNoteUnits = totalNotes + holdCount;
         const NOTE_BASE = 1000000 / totalNoteUnits;
         const NOTE_OVERPOWER = 10000 / totalNoteUnits;
-        const MAX_SCORE = 1010000;
 
         const RANKS = [
             { name: 'SSS+', score: 1009000 },
@@ -1358,7 +1405,6 @@
             return 'D';
         }
 
-        // ---- gentler gauge ----
         const GAUGE_PER_PERFECT = 1.5;
         const GAUGE_PER_GREAT = 1.0;
         const GAUGE_PER_ATTACK = 0.5;
@@ -1801,7 +1847,7 @@
             runCountdown();
         });
 
-        // ---- particles (kept modest) ----
+        // ---- particles ----
         for (let i = 0; i < 10; i++) {
             const p = document.createElement('div');
             p.className = 'petal';
