@@ -9,9 +9,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
     <style>
         /* =========================================================
-             OPTIMIZED — phone-first, GPU-accelerated rendering,
-             note pooling, and a rolling audio scheduler.
-             Quality preserved, frame rate stable on mobile.
+             EASIER MOBILE VERSION – wider windows, gentler gauge,
+             reduced density on streams. Still preserves the emotional
+             message unlock at S rank, but now achievable on phone.
              ========================================================= */
 
         * {
@@ -57,7 +57,7 @@
                 linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 45%, var(--sky-low) 100%);
         }
 
-        /* ---- background layers - reduced opacity for performance ---- */
+        /* ---- background layers ---- */
         .hexgrid {
             position: fixed;
             top: 0;
@@ -119,7 +119,6 @@
             }
         }
 
-        /* spires — simplified with fewer polygons for mobile */
         .spires {
             position: fixed;
             bottom: 0;
@@ -131,7 +130,6 @@
             opacity: 0.5;
         }
 
-        /* petals & stars — paused during gameplay via .game-active */
         .petal {
             position: fixed;
             top: -20px;
@@ -166,7 +164,6 @@
             }
         }
 
-        /* pause background animations during gameplay */
         body.game-active .petal,
         body.game-active .star,
         body.game-active .halo {
@@ -473,7 +470,7 @@
             text-align: center;
         }
 
-        /* ---- lane area (GPU-accelerated) ---- */
+        /* ---- lane area ---- */
         .lane-area {
             position: relative;
             width: 100%;
@@ -538,7 +535,7 @@
             background: rgba(255, 158, 196, 0.5);
         }
 
-        /* ---- notes — GPU accelerated with transform ---- */
+        /* ---- notes ---- */
         .note {
             position: absolute;
             left: 50%;
@@ -570,11 +567,6 @@
             transform: translateX(-50%);
             background: linear-gradient(to top, rgba(255, 255, 255, 0.55), transparent);
             pointer-events: none;
-        }
-
-        /* note pool — recycled elements */
-        .note-pool {
-            display: none;
         }
 
         .hold-note {
@@ -803,6 +795,9 @@
             margin-bottom: 16px;
         }
 
+        /* ---- mascots removed ---- */
+        /* (no mascot styles left) */
+
         /* ---- responsive tweaks ---- */
         @media (max-width: 420px) {
             .goal-box .desc {
@@ -942,7 +937,7 @@
         </div>
     </div>
 
-    <!-- RESULTS SCREEN (only reached if the stage is cleared) -->
+    <!-- RESULTS SCREEN -->
     <div class="screen" id="resultScreen">
         <div class="result-card">
             <div class="clear-tag" id="clearTag">TRACK CLEAR</div>
@@ -969,7 +964,7 @@
         </div>
     </div>
 
-    <!-- FAIL SCREEN (clear gauge dropped too low) -->
+    <!-- FAIL SCREEN -->
     <div class="screen" id="failScreen">
         <div class="result-card fail-card">
             <div class="clear-tag fail-tag">TRACK FAILED</div>
@@ -983,58 +978,34 @@
 
     <script>
         // ---------------------------------------------------------
-        // CHART CONFIG
+        // EASIER MOBILE CHART – wider windows, gentler gauge,
+        // reduced stream density
         // ---------------------------------------------------------
         const BPM = 118;
         const BEAT_MS = 60000 / BPM;
         const TRAVEL_MS = 1000;
-        const HIT_WINDOW_PERFECT = 70;
-        const HIT_WINDOW_GREAT = 140;
-        const HIT_WINDOW_ATTACK = 260;
+        // ---- wider timing windows ----
+        const HIT_WINDOW_PERFECT = 100;   // was 70
+        const HIT_WINDOW_GREAT = 200;     // was 140
+        const HIT_WINDOW_ATTACK = 350;    // was 260
         const LANES = 4;
 
-        // 4-bar chord cycle (Gm9 - Ebmaj9 - Fsus2 - Bb6), each with 4 tones
-        // mapped to lanes so the chart's harmony actually moves instead of
-        // looping one static chord the whole song — closer to a real track
         const CHORDS = [
-            [392.00, 466.16, 587.33, 698.46], // Gm  (G  Bb  D  F)
-            [311.13, 392.00, 466.16, 587.33], // Eb  (Eb G  Bb  D)
-            [349.23, 440.00, 523.25, 622.25], // F   (F  A  C   Eb)
-            [466.16, 587.33, 698.46, 830.61] // Bb  (Bb D  F   Ab)
+            [392.00, 466.16, 587.33, 698.46],
+            [311.13, 392.00, 466.16, 587.33],
+            [349.23, 440.00, 523.25, 622.25],
+            [466.16, 587.33, 698.46, 830.61]
         ];
 
-        // Full song structure — intro, two verse/build/drop cycles, a
-        // bridge, a final climax, and an outro. Each bar picks a density
-        // "shape":
-        //   sparse    = 2 notes (beats 1 & 3)
-        //   normal    = 4 notes (every beat)
-        //   chord     = normal + one extra lane hit (2-key chord)
-        //   dense     = 8 notes (8th notes throughout)
-        //   stream    = 16 notes (16th notes, cycling all 4 lanes)
-        //   trill     = 16 notes alternating two fixed lanes
-        //   stairs    = 16 notes in a strict zigzag/straight lane order —
-        //               reads very differently from stream/trill even at
-        //               the same density
-        //   wall      = like stream, used for pre-climax builds
-        //   holdDense = a full-bar hold in one lane WHILE the other three
-        //               lanes keep tapping an 8th-note pattern — real
-        //               one-finger-anchored, three-finger-drumming difficulty
-        //   holdTrill = a full-bar hold in one lane while two of the
-        //               remaining lanes trill against each other
-        //   holdShort = a half-bar hold woven into an otherwise normal bar
-        //   holdQuick = a very short 1-beat hold, immediately followed by
-        //               taps in the other lanes — not every hold has to
-        //               be long
-        //   rest      = a deliberate one-bar breath, used sparingly (only
-        //               right before the grand finale)
         const SECTIONS = {
             intro: ['sparse', 'holdQuick', 'holdShort', 'normal'],
             verse: ['chord', 'dense', 'holdShort', 'dense', 'chord', 'holdQuick', 'normal', 'dense'],
             pre: ['dense', 'stairs', 'holdDense', 'holdQuick'],
             build: ['stream', 'trill', 'stream', 'holdTrill'],
-            drop: ['trill', 'stream', 'holdQuick', 'holdTrill', 'stream', 'stairs', 'trill', 'stream'],
+            // ---- reduced density in drop/climax ----
+            drop: ['trill', 'stream', 'holdQuick', 'holdTrill', 'dense', 'stairs', 'trill', 'stream'],
             breather: ['normal', 'holdDense', 'chord', 'holdQuick'],
-            climax: ['stream', 'trill', 'holdTrill', 'wall', 'trill', 'holdQuick', 'holdDense', 'wall'],
+            climax: ['stream', 'trill', 'holdTrill', 'stream', 'trill', 'holdQuick', 'holdDense', 'stream'],
             outro: ['wall', 'rest']
         };
 
@@ -1055,16 +1026,12 @@
         ];
 
         function buildChart() {
-            // several lane-cycle variants so repeated "stream" bars don't all
-            // move through the lanes in the same order
             const streamVariants = [
                 [0, 2, 1, 3, 2, 0, 3, 1],
                 [3, 1, 2, 0, 1, 3, 0, 2],
                 [0, 3, 1, 2, 3, 0, 2, 1]
             ];
             let streamCursor = 0;
-
-            // trill lane-pairs — rotate through different pairings each time
             const trillPairs = [
                 [1, 2],
                 [0, 3],
@@ -1072,20 +1039,16 @@
                 [2, 3]
             ];
             let trillCursor = 0;
-
-            // stairs variants — zigzag, straight ascending, straight descending
             const stairsVariants = [
                 [0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 0, 1, 2, 3],
                 [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3],
                 [3, 2, 1, 0, 3, 2, 1, 0, 3, 2, 1, 0, 3, 2, 1, 0]
             ];
             let stairsCursor = 0;
-
-            const generalCycle = [0, 2, 1, 3, 2, 0, 3, 1]; // for normal/chord/dense/sparse
+            const generalCycle = [0, 2, 1, 3, 2, 0, 3, 1];
             let generalCursor = 0;
             const nextLane = () => generalCycle[(generalCursor++) % generalCycle.length];
-
-            const holdLaneCycle = [0, 2, 1, 3]; // which lane anchors each hold, rotating
+            const holdLaneCycle = [0, 2, 1, 3];
             let holdLaneCursor = 0;
             const nextHoldLane = () => holdLaneCycle[(holdLaneCursor++) % holdLaneCycle.length];
 
@@ -1151,10 +1114,8 @@
                     const freeLanes = [0, 1, 2, 3].filter(l => l !== holdLane);
                     for (let step = 0; step < 6; step++) addNote(1 + step * 0.5, freeLanes[step % freeLanes.length]);
                 }
-                // 'rest' intentionally adds nothing — a deliberate breath
             });
 
-            // grand finale — one big 4-lane chord right on the very last beat
             const lastBar = BAR_SHAPES.length - 1;
             const finaleTime = (lastBar * 4 + 3.5) * BEAT_MS + TRAVEL_MS + 100;
             for (let lane = 0; lane < LANES; lane++) {
@@ -1164,11 +1125,6 @@
             return resolveLaneConflicts(chart);
         }
 
-        // safety net: guarantees no lane ever gets two notes closer together
-        // than the hit window allows, even across shape/bar boundaries, and
-        // treats a hold note's entire sustain span as "occupied" so nothing
-        // else can land inside it — reassigns the rare conflicting note to
-        // whichever lane has been quiet longest
         function resolveLaneConflicts(chart) {
             const SAFE_GAP = HIT_WINDOW_ATTACK + 30;
             chart.sort((a, b) => a.time - b.time);
@@ -1199,8 +1155,7 @@
         }
 
         // ---------------------------------------------------------
-        // AUDIO — original synthesized track (chords + bass + hats),
-        // no external files, no copyrighted material
+        // AUDIO – same as before, just use the easier chart
         // ---------------------------------------------------------
         let audioCtx = null;
         let audioQueue = [];
@@ -1221,12 +1176,6 @@
         }
 
         function scheduleSong() {
-            // build one unified, time-sorted queue of every audio event
-            // (lead tones + bass + kicks + hats) instead of scheduling
-            // everything synchronously — hundreds of Web Audio nodes created
-            // in one tight loop is what was causing the lag on mobile.
-            // We schedule this queue in small rolling chunks instead, a few
-            // seconds ahead of playback at a time.
             chart.forEach(note => {
                 const freq = chordAt(note.bar)[note.lane];
                 audioQueue.push({ time: note.time, play: (when) => playLeadTone(freq, when, 0.22) });
@@ -1244,9 +1193,7 @@
             for (let bar = 0; bar < totalBars; bar++) {
                 const barStartMs = bar * 4 * BEAT_MS + TRAVEL_MS + 100;
                 const isDense = (notesPerBar[bar] || 0) >= 12;
-
                 audioQueue.push({ time: barStartMs, play: (when) => playKick(when) });
-
                 const hatCount = isDense ? 8 : 4;
                 for (let i = 0; i < hatCount; i++) {
                     const step = (4 * BEAT_MS) / hatCount;
@@ -1255,11 +1202,10 @@
                     audioQueue.push({ time: t, play: (when) => playHat(when, gainAmt) });
                 }
             }
-
             audioQueue.sort((a, b) => a.time - b.time);
         }
 
-        const AUDIO_LOOKAHEAD_MS = 4000; // how far ahead we schedule at a time
+        const AUDIO_LOOKAHEAD_MS = 4000;
         let audioQueueIndex = 0;
 
         function pumpAudioQueue(elapsed) {
@@ -1375,28 +1321,20 @@
         const meterFill = document.getElementById('meterFill');
         const meterTrack = document.getElementById('meterTrack');
 
-        let score = 0;
-        let combo = 0;
-        let maxCombo = 0;
-        let gauge = 50; // clear gauge, 0-100 — hits 0 mid-song = instant fail
-        let judgeCounts = { perfect: 0, great: 0, attack: 0, miss: 0 };
-        let noteEls = [];
-        let started = false;
-        let rafId = null;
-        let startTimeMs = 0;
-        let failed = false;
+        let score = 0,
+            combo = 0,
+            maxCombo = 0,
+            gauge = 50,
+            judgeCounts = { perfect: 0, great: 0, attack: 0, miss: 0 };
+        let noteEls = [],
+            started = false,
+            rafId = null,
+            startTimeMs = 0,
+            failed = false;
 
-        // ---------------------------------------------------------
-        // SCORING — modeled on real CHUNITHM scoring: max 1,010,000,
-        // split into a 1,000,000 "base" pool (shared evenly across every
-        // scorable note) plus a 10,000 "overpower" bonus pool that only
-        // pays out on the tightest judgment. Rank thresholds match the
-        // real game's table.
-        // ---------------------------------------------------------
         const totalNotes = chart.length;
         const holdCount = chart.filter(n => n.type === 'hold').length;
-        const totalNoteUnits = totalNotes + holdCount; // tap/head + one extra unit per hold tail
-
+        const totalNoteUnits = totalNotes + holdCount;
         const NOTE_BASE = 1000000 / totalNoteUnits;
         const NOTE_OVERPOWER = 10000 / totalNoteUnits;
         const MAX_SCORE = 1010000;
@@ -1412,7 +1350,7 @@
             { name: 'BBB', score: 800000 },
             { name: 'C', score: 500000 }
         ];
-        const S_RANK_SCORE = 975000; // message only unlocks at S or better
+        const S_RANK_SCORE = 975000;
 
         function getRank(finalScore) {
             for (const r of RANKS)
@@ -1420,15 +1358,15 @@
             return 'D';
         }
 
-        const GAUGE_PER_PERFECT = 1.2;
-        const GAUGE_PER_GREAT = 0.7;
-        const GAUGE_PER_ATTACK = 0.3;
-        const GAUGE_PER_MISS = -0.45;
-        const GAUGE_PER_HOLD_TAIL = 1.5;
-        const GAUGE_PER_HOLD_BREAK = -2.5;
-        const CLEAR_LINE = 40; // gauge is now just a "don't completely fall apart" safety net —
-        // the real pass/fail line is the S-rank score check at song's end
-        const activeHolds = {}; // lane -> note currently being held
+        // ---- gentler gauge ----
+        const GAUGE_PER_PERFECT = 1.5;
+        const GAUGE_PER_GREAT = 1.0;
+        const GAUGE_PER_ATTACK = 0.5;
+        const GAUGE_PER_MISS = -0.3;
+        const GAUGE_PER_HOLD_TAIL = 1.8;
+        const GAUGE_PER_HOLD_BREAK = -1.5;
+
+        const activeHolds = {};
 
         function resetGame() {
             score = 0;
@@ -1467,7 +1405,7 @@
 
             songStartCtxTime = audioCtx.currentTime + 0.3;
             scheduleSong();
-            pumpAudioQueue(0); // schedule the first few seconds immediately
+            pumpAudioQueue(0);
 
             started = true;
             startTimeMs = performance.now() + 300;
@@ -1509,16 +1447,13 @@
                 return;
             }
             const timeToHit = note.time - elapsed;
-
             if (timeToHit < -HIT_WINDOW_ATTACK) {
                 missNote(note);
                 return;
             }
-
             if (timeToHit <= TRAVEL_MS) {
                 const progress = 1 - (timeToHit / TRAVEL_MS);
                 const y = progress * yTarget;
-
                 if (!note.el) {
                     const laneEl = laneArea.querySelector(`.lane[data-lane="${note.lane}"]`);
                     const el = document.createElement('div');
@@ -1536,10 +1471,7 @@
                     note.el = null; }
                 return;
             }
-
             const tailTime = note.time + note.duration;
-
-            // never even pressed in time — the whole hold is lost
             if (!note.headHit) {
                 const timeToHit = note.time - elapsed;
                 if (timeToHit < -HIT_WINDOW_ATTACK) {
@@ -1547,8 +1479,7 @@
                     note.broken = true;
                     return;
                 }
-                if (timeToHit > TRAVEL_MS) return; // not visible yet
-
+                if (timeToHit > TRAVEL_MS) return;
                 const headProgress = 1 - (timeToHit / TRAVEL_MS);
                 const headY = headProgress * yTarget;
                 const tailTimeToHit = tailTime - elapsed;
@@ -1557,9 +1488,6 @@
                 renderHoldBar(note, tailY, headY, false);
                 return;
             }
-
-            // head has been hit — currently holding, pinned at the line,
-            // waiting for the tail to arrive
             if (note.holding) {
                 if (elapsed >= tailTime) {
                     completeHold(note);
@@ -1591,21 +1519,17 @@
         function updateGauge(delta) {
             gauge = Math.max(0, Math.min(100, gauge + delta));
             meterFill.style.width = gauge + '%';
-
             if (gauge < 30) {
                 meterFill.style.background = 'linear-gradient(90deg, #e05a5a, #ff8f6b)';
                 meterTrack.classList.add('warning');
-            } else if (gauge < CLEAR_LINE) {
+            } else if (gauge < 40) {
                 meterFill.style.background = 'linear-gradient(90deg, #f0a94d, var(--gold))';
                 meterTrack.classList.remove('warning');
             } else {
                 meterFill.style.background = 'linear-gradient(90deg, var(--glow-pink), var(--gold))';
                 meterTrack.classList.remove('warning');
             }
-
-            if (gauge <= 0 && started) {
-                failGame();
-            }
+            if (gauge <= 0 && started) failGame();
         }
 
         function missNote(note) {
@@ -1648,15 +1572,14 @@
             const now = performance.now();
             const elapsed = now - startTimeMs;
 
-            let bestNote = null;
-            let bestDiff = Infinity;
+            let bestNote = null,
+                bestDiff = Infinity;
             noteEls.forEach(note => {
                 if (note.lane !== lane || note.hit || note.missed || note.headHit || note.completed || note.broken) return;
                 const diff = Math.abs(note.time - elapsed);
                 if (diff < bestDiff) { bestDiff = diff;
                     bestNote = note; }
             });
-
             if (!bestNote || bestDiff > HIT_WINDOW_ATTACK) return;
 
             combo++;
@@ -1694,7 +1617,6 @@
                 if (bestNote.el) { bestNote.el.remove();
                     bestNote.el = null; }
             }
-
             animateScoreTo(Math.round(score));
         }
 
@@ -1732,15 +1654,12 @@
             if (!held || held.completed || held.broken) return;
             const elapsed = performance.now() - startTimeMs;
             const tailTime = held.time + held.duration;
-            // small grace window so a slightly-early release near the very
-            // end of the hold still counts as a clean finish
             if (elapsed >= tailTime - 120) {
                 completeHold(held);
             } else {
                 breakHold(held);
             }
         }
-
 
         const comboEl = document.querySelector('.hud-top-row .combo');
 
@@ -1863,10 +1782,8 @@
         }
 
         document.getElementById('startBtn').addEventListener('click', () => {
-            // unlock audio synchronously within the user gesture (needed on iOS)
             if (!audioCtx) initAudio();
             if (audioCtx.state === 'suspended') audioCtx.resume();
-
             titleScreen.classList.remove('active');
             countdownScreen.classList.add('active');
             runCountdown();
@@ -1884,9 +1801,7 @@
             runCountdown();
         });
 
-        // drifting golden light particles — kept modest, and paused during
-        // actual gameplay (see .game-active CSS rule) since continuous
-        // background animation competes with the game loop for frame time
+        // ---- particles (kept modest) ----
         for (let i = 0; i < 10; i++) {
             const p = document.createElement('div');
             p.className = 'petal';
@@ -1904,7 +1819,6 @@
             document.body.appendChild(p);
         }
 
-        // twinkling stars scattered across the upper sky
         for (let i = 0; i < 12; i++) {
             const s = document.createElement('div');
             s.className = 'star';
